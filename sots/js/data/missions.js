@@ -58,9 +58,14 @@ SOTS_DATA.missions = [
         far: 'assets/img/ch1/bg_forest_far.png',
         mid: 'assets/img/ch1/bg_forest_mid.png',
         tunnel: 'assets/img/ch1/bg_tunnel.png',
+        windowTunnel: 'assets/img/ch1/bg_window_tunnel.png',
         train: 'assets/img/ch1/bg_train.png',
+        trainIce: 'assets/img/ch1/bg_train_ice.png',
         portalBack: 'assets/img/ch1/portal_back_v6.png',
         portalFrame: 'assets/img/ch1/portal_frame_v6.png',
+        interior: 'assets/img/ch1/bg_carriage_back.png',
+        interiorFg: 'assets/img/ch1/bg_carriage_fg.png',
+        chrisChibi: 'assets/img/ch1/chris_chibi.png',
         shadow: 0.45, rim: 'rgba(8,10,20,0.85)'
       },
       drops: {
@@ -74,6 +79,8 @@ SOTS_DATA.missions = [
       trainTop: 430, trainX: 40,
       entryWorld: 11680,
       exitWorld: 18880,
+      smashAt: 10580,                 // just before the tunnel mouth (entryWorld - 1100)
+      interiorLength: 3600,           // 3 carriages x 1200
       segments: [
         { id: 'forest',       start: 0,     end: 10200 },
         { id: 'tunnel_entry', start: 10200, end: 11400 },
@@ -82,56 +89,47 @@ SOTS_DATA.missions = [
         { id: 'tunnel_exit',  start: 17400, end: 19000 }
       ],
       events: [
-        { at: 9200,  id: 'boss_arrive' },
-        { at: 10000, id: 'tunnel_ahead' },
+        { at: 7800,  id: 'boss_arrive' },
         { at: 16400, id: 'decouple' },
         { at: 17600, id: 'finale' }
       ],
       waves: [
-        { triggerX: 900,  label: 'WAVE 1', spawns: [
+        { area: 'forest', triggerX: 900,  label: 'WAVE 1', spawns: [
             { type: 'noisy', side: 'right', delay: 0 },
             { type: 'noisy', side: 'right', delay: 40 },
             { type: 'noisy', side: 'left', delay: 90 }
           ] },
-        { triggerX: 3200, label: 'WAVE 2', spawns: [
+        { area: 'forest', triggerX: 3200, label: 'WAVE 2', spawns: [
             { type: 'noisy', side: 'right', delay: 0 },
             { type: 'blob',  side: 'right', delay: 30 },
             { type: 'noisy', side: 'left', delay: 70 },
             { type: 'blob',  side: 'left', delay: 120 }
           ] },
-        { triggerX: 5600, label: 'WAVE 3', spawns: [
+        { area: 'forest', triggerX: 5600, label: 'WAVE 3', spawns: [
             { type: 'noisy', side: 'right', delay: 0 },
             { type: 'noisy', side: 'right', delay: 20 },
             { type: 'blob',  side: 'left', delay: 50 },
             { type: 'noisy', side: 'left', delay: 90 },
             { type: 'blob',  side: 'right', delay: 130 }
           ] },
-        { triggerX: 8000, label: 'WAVE 4', spawns: [
-            { type: 'blob',  side: 'right', delay: 0 },
-            { type: 'noisy', side: 'right', delay: 16 },
-            { type: 'noisy', side: 'left', delay: 36 },
-            { type: 'blob',  side: 'left', delay: 70 },
-            { type: 'noisy', side: 'right', delay: 110 },
-            { type: 'blob',  side: 'right', delay: 150 },
-            { type: 'noisy', side: 'left', delay: 190 }
-          ] },
-        { triggerX: 11800, label: 'WAVE 5', spawns: [
+        { area: 'interior', triggerX: 420,  label: 'WAVE 4', spawns: [
             { type: 'noisy', side: 'right', delay: 0 },
-            { type: 'blob',  side: 'left', delay: 24 },
-            { type: 'noisy', side: 'right', delay: 50 },
-            { type: 'noisy', side: 'left', delay: 90 },
-            { type: 'blob',  side: 'right', delay: 130 },
-            { type: 'noisy', side: 'left', delay: 170 }
+            { type: 'blob',  side: 'left',  delay: 30 },
+            { type: 'noisy', side: 'right', delay: 70 }
           ] },
-        { triggerX: 14800, label: 'WAVE 6', spawns: [
+        { area: 'interior', triggerX: 1500, label: 'WAVE 5', spawns: [
             { type: 'blob',  side: 'right', delay: 0 },
-            { type: 'noisy', side: 'right', delay: 16 },
-            { type: 'blob',  side: 'left', delay: 36 },
-            { type: 'noisy', side: 'left', delay: 60 },
-            { type: 'noisy', side: 'right', delay: 100 },
-            { type: 'blob',  side: 'right', delay: 140 },
-            { type: 'noisy', side: 'left', delay: 180 },
-            { type: 'blob',  side: 'left', delay: 220 }
+            { type: 'noisy', side: 'right', delay: 20 },
+            { type: 'noisy', side: 'left',  delay: 50 },
+            { type: 'blob',  side: 'left',  delay: 90 }
+          ] },
+        { area: 'interior', triggerX: 2580, label: 'WAVE 6', spawns: [
+            { type: 'noisy', side: 'right', delay: 0 },
+            { type: 'blob',  side: 'left',  delay: 20 },
+            { type: 'noisy', side: 'right', delay: 40 },
+            { type: 'blob',  side: 'right', delay: 80 },
+            { type: 'noisy', side: 'left',  delay: 120 },
+            { type: 'blob',  side: 'left',  delay: 160 }
           ] }
       ]
     }

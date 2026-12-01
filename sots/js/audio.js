@@ -5,7 +5,8 @@
   let ctx = null, sfxGain = null;
   const music = new Audio(); music.preload = 'auto';
   const voice = new Audio(); voice.preload = 'auto';
-  let musicDuck = 1, previewTimer = null, fadeTimer = null;
+  let musicDuck = 1, previewTimer = null, fadeTimer = null, musicGen = 0;
+  let musicSource = null, musicAnalyser = null, analyserFailed = false, freqBuf = null;
   const videos = new Set();
   function apply() {
     music.volume = clamp(settings.master * settings.music * musicDuck);
@@ -68,15 +69,33 @@
       n.connect(ng); ng.connect(sfxGain); n.start(t);
     }
   }
-  function stopMusic() { clearTimeout(previewTimer); clearInterval(fadeTimer); music.pause(); musicDuck = 1; apply(); }
+  function stopMusic() {
+    musicGen++;
+    clearTimeout(previewTimer); clearInterval(fadeTimer);
+    music.pause(); music.loop = false; musicDuck = 1; apply();
+  }
+  function fadeStopMusic(ms) {
+    clearTimeout(previewTimer); clearInterval(fadeTimer);
+    ms = ms == null ? 400 : ms;
+    if (ms <= 0 || music.paused) { stopMusic(); return; }
+    musicGen++;            // block in-flight play() callbacks from restarting during the fade
+    music.loop = false;
+    let v = 1;
+    const step = 0.1, dt = Math.max(16, ms * step);
+    fadeTimer = setInterval(() => {
+      v -= step; musicDuck = Math.max(0, v); apply();
+      if (v <= 0) { clearInterval(fadeTimer); fadeTimer = null; stopMusic(); }
+    }, dt);
+  }
   window.AudioManager = {
     settings, unlock: ensureCtx, sfx,
     set(k, v) { settings[k] = v; localStorage.setItem(KEY, JSON.stringify(settings)); apply(); },
     playMusic(src, { loop = true, start = 0 } = {}) {
       stopMusic(); if (!src) return;
+      const gen = musicGen;
       if (!music.src.endsWith(src)) music.src = src;
       music.loop = loop;
-      const go = () => { try { music.currentTime = start; } catch (e) {} music.play().catch(() => {}); };
+      const go = () => { if (gen !== musicGen) return; try { music.currentTime = start; } catch (e) {} music.play().catch(() => {}); };
       if (music.readyState >= 1) go(); else music.addEventListener('loadedmetadata', go, { once: true });
       apply();
     },
@@ -88,10 +107,35 @@
         fadeTimer = setInterval(() => { v -= 0.1; musicDuck = Math.max(0, v); apply(); if (v <= 0) { clearInterval(fadeTimer); music.pause(); musicDuck = 1; } }, 60);
       }, Math.max(0, len - 0.6) * 1000);
     },
-    stopMusic,
+    stopMusic, fadeStopMusic,
     pauseMusic() { music.pause(); }, resumeMusic() { if (music.src) music.play().catch(() => {}); },
     duck(v) { musicDuck = v; apply(); },
     get musicEl() { return music; },
+    // Hook the preview/fight <audio> into the existing AudioContext (once) so a
+    // visualizer can read frequencies. music.volume still drives gain; SFX stay
+    // on their own graph. Returns false if we should use a procedural fallback.
+    musicLevels(out) {
+      this.unlock();
+      if (!analyserFailed && ctx && !musicSource) {
+        try {
+          musicSource = ctx.createMediaElementSource(music);
+          musicAnalyser = ctx.createAnalyser();
+          musicAnalyser.fftSize = 256;
+          musicAnalyser.smoothingTimeConstant = 0.78;
+          musicSource.connect(musicAnalyser);
+          musicAnalyser.connect(ctx.destination);
+          freqBuf = new Uint8Array(musicAnalyser.frequencyBinCount);
+        } catch (e) { analyserFailed = true; musicSource = null; musicAnalyser = null; }
+      }
+      if (!musicAnalyser || music.paused || music.ended) return false;
+      const buf = (out && out.length) ? out : freqBuf;
+      if (!buf) return false;
+      musicAnalyser.getByteFrequencyData(buf);
+      if (out && out !== buf) out.set(buf.subarray(0, Math.min(out.length, buf.length)));
+      // Ignore a near-silent frame (decoder lag) so the fallback can take over.
+      let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i];
+      return sum > 8;
+    },
     playVoice(src) {
       return new Promise(res => {
         voice.src = src; voice.currentTime = 0; apply();

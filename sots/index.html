@@ -57,15 +57,17 @@
 
     <!-- SONG SELECT -->
     <div class="screen" id="scr-songs">
+      <canvas id="disc-wave" width="1280" height="720" aria-hidden="true"></canvas>
       <h1 class="hdr">Choose Your Song</h1>
-      <div class="songs-wrap">
-        <div class="songs-portrait"><img id="songs-portrait" alt=""><div id="songs-charname" class="charname"></div></div>
-        <div class="songs-panel">
-          <div id="song-list" class="list"></div>
-          <div class="hint">Hover or press <b>Preview</b> to hear a short clip. Up/Down + Enter also works.</div>
-          <div id="songs-cover-wrap" class="songs-cover-wrap"><img id="songs-cover" class="song-cover-big" alt=""><div id="songs-cover-name" class="songs-cover-name"></div></div>
-        </div>
+      <div class="disc-char" id="disc-char"></div>
+      <button class="disc-nav prev" id="disc-prev" type="button" aria-label="Previous song">&#9664;</button>
+      <button class="disc-nav next" id="disc-next" type="button" aria-label="Next song">&#9654;</button>
+      <div class="disc-rack" id="disc-rack"></div>
+      <div class="disc-info">
+        <div id="disc-title"></div>
+        <div id="disc-sub"></div>
       </div>
+      <div class="hint disc-hint">Swipe or use the arrows · tap a jacket · Enter to confirm</div>
       <div class="bar"><button class="btn" data-act="back">Back</button><button class="btn big" id="song-confirm" data-act="confirm">Confirm</button></div>
     </div>
 
