@@ -238,3 +238,37 @@ body, button, input { font-variant-ligatures: none; font-feature-settings: "liga
 .pm-k { min-width: 130px; color: #fff; }
 .pm-k::before { content: ''; }
 .pm-v { color: #e8dccb; flex: 1; }
+
+/* ---------- gcgd10: disc song select ---------- */
+#scr-songs { background: #0a0710; }
+#disc-wave { position: absolute; inset: 0; width: 1280px; height: 720px; pointer-events: none; z-index: 0; }
+#scr-songs .hdr, #scr-songs .disc-char, #scr-songs .disc-rack, #scr-songs .disc-info, #scr-songs .disc-hint, #scr-songs .bar, #scr-songs .disc-nav { z-index: 2; }
+.disc-char { position: absolute; top: 88px; left: 0; right: 0; text-align: center; font-size: 22px; color: #ffe08acc; letter-spacing: 1px; text-shadow: 0 2px 0 #0008; }
+.disc-rack { position: absolute; left: 0; right: 0; top: 110px; height: 390px; overflow: hidden; touch-action: pan-y; }
+.disc-row { position: absolute; left: 50%; top: 24px; width: 0; height: 340px; }
+.disc-slot { position: absolute; left: -170px; top: 0; width: 340px; height: 340px; transition: transform .45s cubic-bezier(.22,.8,.25,1), opacity .3s; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.disc-slot .jewel { position: absolute; left: 28px; top: 36px; width: 230px; height: 230px; z-index: 3; transform: rotateY(-12deg); transform-origin: 0 50%; transition: transform .45s ease; }
+.disc-slot.on .jewel { transform: rotateY(-28deg) translateX(-10px); }
+.jewel-face { position: relative; width: 100%; height: 100%; border-radius: 5px; overflow: hidden; background: #111; border: 8px solid #e4e8f0; box-shadow: 0 14px 28px #000a, inset 0 0 0 2px #8b919c; }
+.jewel-face img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.jewel-sheen { position: absolute; inset: 0; background: linear-gradient(115deg, #fff8 0 10%, transparent 28%, transparent 72%, #fff3 100%); pointer-events: none; }
+.jewel-spine { position: absolute; left: -14px; top: 0; width: 14px; height: 100%; border-radius: 3px 0 0 3px; background: linear-gradient(90deg, #9aa0aa, #d5dae2); box-shadow: -3px 8px 16px #0006; }
+.cd-arm { position: absolute; left: 78px; top: 46px; width: 210px; height: 210px; z-index: 2; transform: translateX(-12px); opacity: 0; transition: transform .55s cubic-bezier(.2,.85,.25,1), opacity .25s; }
+.disc-slot.on .cd-arm { transform: translateX(168px); opacity: 1; z-index: 5; }
+.cd { width: 210px; height: 210px; border-radius: 50%; position: relative;
+  background: repeating-radial-gradient(circle at 50% 50%, #b8bcc4 0 1px, #8e949e 2px, #d0d4da 3px);
+  box-shadow: 0 10px 22px #0009, inset 0 0 0 7px #5c6168, inset 0 0 0 9px #eceff4; }
+.disc-slot.on .cd { animation: cdspin 2.6s linear infinite; }
+@keyframes cdspin { to { transform: rotate(360deg); } }
+.cd-label { position: absolute; inset: 17%; border-radius: 50%; background: #333 center/cover no-repeat; box-shadow: 0 0 0 3px #1a1a1ecc; }
+.cd-hub { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+  background: radial-gradient(circle, #07070a 0 38%, #d8dce4 40% 54%, #1a1a1e 56%); box-shadow: 0 0 0 2px #aaa8; }
+.cd-gloss { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(145deg, #fff5 10%, transparent 40%); pointer-events: none; }
+.disc-info { position: absolute; left: 40px; right: 40px; top: 508px; text-align: center; pointer-events: none; }
+#disc-title { font-size: 32px; color: #ffe08a; text-shadow: 0 3px 0 #000, 0 0 18px #ff8a2a66; line-height: 1.2; }
+#disc-sub { margin-top: 4px; font-size: 18px; color: #fff; opacity: .8; }
+.disc-hint { position: absolute; left: 0; right: 0; top: 582px; text-align: center; margin: 0; font-size: 16px; }
+.disc-nav { position: absolute; top: 250px; width: 64px; height: 64px; border-radius: 50%; border: 3px solid #fff4; background: #000c; color: #ffe08a; font-size: 28px; cursor: pointer; z-index: 40; font-family: inherit; }
+.disc-nav:hover, .disc-nav:active { background: #ff8a2a66; border-color: #ffe08a; }
+.disc-nav.prev { left: 28px; }
+.disc-nav.next { right: 28px; }

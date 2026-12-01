@@ -6,11 +6,25 @@
 window.SOTS_DATA = window.SOTS_DATA || {};
 // Menu / title music (Vitalization). Reusable later as a gameplay song: add it to a character's songs list.
 SOTS_DATA.music = { title: 'assets/audio/vitalization.mp3' };
+// Disc-select visualizer tint. Character default; a song may set songColor to override.
+// Maria is dark orange for now; later Maria songs can use songColor: '#c8d0dc' (silver).
+// Kept as a map (not playable character stubs) so locked roster slots stay locked.
+SOTS_DATA.songColor = {
+  hibiki:  '#ff8a2a',  // orange
+  tsubasa: '#4a8dff',  // blue
+  chris:   '#e02432',  // red
+  maria:   '#c25112',  // dark orange (silver later, per-song)
+  shirabe: '#ff5ab0',  // pink
+  kirika:  '#3dcc4a',  // green
+  miku:    '#8a4dff',  // purple
+  kanade:  '#ff7018'   // orange
+};
 SOTS_DATA.characters = {
   hibiki: {
     id: 'hibiki',
     name: 'Hibiki',
     color: '#ff8a2a',
+    songColor: '#ff8a2a',   // disc-select visualizer tint (song.songColor can override)
     // character select: card art, blurb, and the animation shown in the big preview
     select: { card: 'assets/img/hibiki_transformed.png', title: 'Gungnir', blurb: 'A brawler who fights with her fists and her song.', previewAnim: 'idle', previewScale: 1.35 },
     portraits: {                       // VN / menu art
@@ -120,9 +134,9 @@ SOTS_DATA.characters = {
     },
     // Songs: previewStart / previewLength in seconds (preview on the song select screen)
     songs: [
-      { id: 'song1', title: 'Gekisō Gungnir', cover: 'assets/img/covers/gekiso_gungnir.webp', artist: 'Hibiki', file: 'assets/audio/hibiki_song1.mp3', previewStart: 12, previewLength: 15 },
-      { id: 'song2', title: 'Song 2 (placeholder)', artist: 'Hibiki', file: 'assets/audio/hibiki_song2.mp3', previewStart: 12, previewLength: 15 },
-      { id: 'song3', title: 'Song 3 (placeholder)', artist: 'Hibiki', file: 'assets/audio/hibiki_song3.mp3', previewStart: 12, previewLength: 15 }
+      { id: 'song1', title: 'Gekisō Gungnir', cover: 'assets/img/covers/gekiso_gungnir.webp', artist: 'Hibiki', file: 'assets/audio/hibiki_song1.mp3', previewStart: 12, previewLength: 10 },
+      // Title from the source file's tags (do not invent a name). Cover is the user-supplied jacket.
+      { id: 'song2', title: 'Seigi wo Shinjite, Nigiri Shimete', cover: 'assets/img/covers/hibiki_song2.jpg', artist: 'Hibiki', file: 'assets/audio/hibiki_song2.mp3', previewStart: 12, previewLength: 10 }
     ]
   },
   // Tsubasa (v2 sprites). Playable locally so her combos / charges can be judged. No deploy.
@@ -130,6 +144,7 @@ SOTS_DATA.characters = {
     id: 'tsubasa',
     name: 'Tsubasa',
     color: '#4a8dff',
+    songColor: '#4a8dff',
     chargeAura: { x: -38, y: -168, rgb: [140, 210, 255], ring: '140,210,255' },
     hudCrop: { x: 0.25, y: 16, size: 0.38 },   // face window in dagger select portrait (Hibiki default is 0.27, 20, 0.46)
     select: { card: 'assets/img/tsubasa_select.png', title: 'Ame-no-Habakiri', blurb: 'A swordswoman who fights with her blade and her song.', previewAnim: 'idle', previewScale: 1.35 },
@@ -298,7 +313,8 @@ SOTS_DATA.enemies = {
     },
     facesRight: false, scale: 1.0, flyingArmor: true,
     hp: 680, speed: 2.2, width: 180, weight: 5, armor: true, boss: true,
-    attack: { range: 140, windup: 20, lunge: 28, lungeSpeed: 14, dmg: 18, cooldown: [90, 140], shake: 10, knockdown: 0.45 },
+    // dmg was 18 / knockdown 0.45; lowered so the forest boss cycle is fair (Hibiki has 120 HP).
+    attack: { range: 140, windup: 20, lunge: 28, lungeSpeed: 12, dmg: 9, cooldown: [90, 140], shake: 7, knockdown: 0.22 },
     dust: ['#1a3a3a', '#2a5550', '#0a2020', '#5ad0c8', '#144']
   }
 };

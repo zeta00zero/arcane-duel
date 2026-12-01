@@ -3,7 +3,7 @@
  * Flow:   Title > Story | Free Mission | Options
  *         Story: chapter list > Ch.1 VN > forced pick (Hibiki / Chris locked) > Transform > Fight
  *         Free:  character select > mission select (city m1 or Ch.1 Night Express) > Transform (first song auto) > Fight
- *         Debug: ?scene=boss|finale (or Fight) &char=hibiki &mission=ch1  &god=1
+ *         Debug: ?scene=boss|smash|interior|finale (or Fight) &char=hibiki &mission=ch1  &god=1
  *         VS Battle is removed from the menu; generic 1v1 fighter code is kept for later.
  */
 (() => {
@@ -51,7 +51,7 @@ function preloadAll() {
   D.missions.forEach(m => {
     const b = (m.stage && m.stage.background) || {};
     if (m.vnBackground) list.push(m.vnBackground);
-    if (b.kind === 'train') ['sky', 'far', 'mid', 'tunnel', 'train', 'portalBack', 'portalFrame'].forEach(k => b[k] && list.push(b[k]));
+    if (b.kind === 'train') ['sky', 'far', 'mid', 'tunnel', 'windowTunnel', 'train', 'trainIce', 'portalBack', 'portalFrame', 'interior', 'interiorFg', 'chrisChibi'].forEach(k => b[k] && list.push(b[k]));
     else if (b.layers) list.push(...b.layers.map(l => l.src));
     else list.push(b.far, b.near);
   });
@@ -174,7 +174,35 @@ document.addEventListener('input', e => {
   AudioManager.sfx('select');
 });
 
-function pickSong(c) { return (c && c.songs && c.songs[0]) || G.song || null; }
+function characterSongs(c) { return (c && Array.isArray(c.songs)) ? c.songs : []; }
+const SONG_PICK_KEY = 'sots_story_song_v1';
+function rememberedSongId(charId) {
+  try { return (JSON.parse(localStorage.getItem(SONG_PICK_KEY) || '{}') || {})[charId] || null; } catch (e) { return null; }
+}
+function rememberSong(c, song) {
+  if (!c || !c.id || !song || !song.id) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(SONG_PICK_KEY) || '{}') || {};
+    all[c.id] = song.id; localStorage.setItem(SONG_PICK_KEY, JSON.stringify(all));
+  } catch (e) {}
+}
+function pickSong(c) {
+  const list = characterSongs(c);
+  if (!list.length) return G.song || null;
+  const id = rememberedSongId(c.id);
+  return list.find(s => s.id === id) || list[0] || G.song || null;
+}
+function goSongsOrTransform() {
+  if (characterSongs(G.char).length) { go(Songs); return; }
+  G.song = pickSong(G.char);
+  go(Transform);
+}
+function songWaveColor(c, song) {
+  if (song && song.songColor) return song.songColor;
+  if (c && c.songColor) return c.songColor;
+  if (c && c.id && D.songColor && D.songColor[c.id]) return D.songColor[c.id];
+  return (c && c.color) || '#ff8a2a';
+}
 function findMission(id) { return (D.missions || []).find(m => m.id === id) || null; }
 function speakerName(L) {
   const s = (L && L.speaker) || '';
@@ -201,10 +229,16 @@ function makeFighter(c, opt) {
 // ============================================================
 // TITLE
 // ============================================================
-// menu music (Vitalization) keeps looping across title / mission / character select
+// Title / intro music (Vitalization). Plays only on the intro and the main title screen.
 function menuMusic() {
   const src = D.music && D.music.title, m = AudioManager.musicEl; if (!src) return;
   if (!(m.src.endsWith(src) && !m.paused)) AudioManager.playMusic(src, { loop: true, start: 0 });
+}
+function stopTitleMusic() {
+  const src = D.music && D.music.title, m = AudioManager.musicEl;
+  if (!src || !m || !m.src || !m.src.endsWith(src)) return;
+  if (AudioManager.fadeStopMusic) AudioManager.fadeStopMusic(400);
+  else AudioManager.stopMusic();
 }
 // INTRO: gate (browser autoplay needs a gesture) -> characters pop in from the sides with the music -> white flash -> title card
 const INTRO_ORDER = ['maria', 'tsubasa', 'shirabe', 'chris', 'kirika', 'kanade', 'miku', 'hibiki'];
@@ -261,7 +295,7 @@ const Title = {
 
 const Options = {
   enter() {
-    show('scr-options'); menuMusic();
+    show('scr-options');
     const s = AudioManager.settings;
     const row = (k, n) => `<label>${n}</label><input type="range" min="0" max="100" value="${Math.round(s[k] * 100)}" data-vol="${k}"><span id="v-${k}">${Math.round(s[k] * 100)}</span>`;
     $('opt-vol').innerHTML = row('master', 'Master') + row('music', 'Music / Songs') + row('voice', 'Voice / Video') + row('sfx', 'Effects');
@@ -279,7 +313,7 @@ const Missions = {
   kind() { return G.list || (G.mode === 'story' ? 'story' : G.mode === 'vs' ? 'maps' : 'free'); },
   items() { return this.kind() === 'story' ? ((D.story && D.story.chapters) || []) : D.missions; },
   enter() {
-    show('scr-missions'); menuMusic();
+    show('scr-missions');
     const kind = this.kind();
     const hdr = { story: 'Story Mode', free: 'Mission Select', maps: 'Select a Map' }[kind] || 'Mission Select';
     $('scr-missions').querySelector('.hdr').textContent = hdr;
@@ -347,7 +381,7 @@ const CharSelect = {
   // 8-point star: each slot is a tall diamond petal from the shared centre, touching its neighbours edge to edge.
   // Slots go clockwise from the top (SOTS_DATA.roster.slots); geometry from roster.star (screen px).
   enter() {
-    show('scr-chars'); this.t = 0; this._hov = -1; menuMusic();
+    show('scr-chars'); this.t = 0; this._hov = -1;
     const R = D.roster, S = R.star || { cx: 640, cy: 392, len: 292, inner: 168 };
     const allowed = (G.mode === 'story' && G.chapter && G.chapter.choice) || null;
     this.slots = R.slots.map(s => ({ ...s, c: D.characters[s.id] || null, locked: !D.characters[s.id] || !!s.locked || !!(allowed && !allowed.includes(s.id)) }));
@@ -450,9 +484,8 @@ const CharSelect = {
     G.char = s.c;
     preloadVideo(charVideos(G.char));
     if (G.mode === 'story') {
-      G.song = pickSong(G.char);
       if (G.chapter && G.chapter.dialogueAfter && G.chapter.dialogueAfter.length) { G.vnPhase = 'after'; go(VN); }
-      else go(Transform);
+      else goSongsOrTransform();
     } else if (G.mode === 'free') { G.list = 'free'; go(Missions); }
     else if (G.mode === 'vs') { G.vsStep = 'p2'; go(CharSelect); }
     else go(Songs);
@@ -479,40 +512,149 @@ $('scr-chars').addEventListener('click', e => {
 // SONG SELECT (with preview)
 // ============================================================
 const Songs = {
-  playing: -1,
+  i: 0, playing: -1, songs: [], _ptr: null,
   enter() {
     show('scr-songs');
-    const c = G.char; $('songs-portrait').src = c.portraits.transformed; $('songs-charname').textContent = c.name;
-    const list = $('song-list'); list.innerHTML = '';
-    c.songs.forEach((s, i) => {
-      const el = document.createElement('div'); el.className = 'item song';
-      el.innerHTML = `<div class="eq"><i></i><i></i><i></i></div>${s.cover ? `<img class="cover" src="${s.cover}" alt="">` : ''}<div class="grow"><div class="ttl">${s.title}</div><div class="sub">${s.artist} &middot; preview ${s.previewLength}s</div></div><button class="btn small ghost" data-prev="${i}">&#9654; Preview</button>`;
-      el.addEventListener('click', e => { if (e.target.closest('[data-prev]')) { this.preview(i); return; } focus.i = i; markFocus(); this.preview(i); });
-      el.querySelector('[data-prev]').addEventListener('mouseenter', () => this.preview(i));
-      list.appendChild(el);
-    });
-    const sel = Math.max(0, c.songs.findIndex(s => G.song && s.id === G.song.id));
+    const c = G.char || {};
+    this.songs = characterSongs(c);
+    if (!this.songs.length) { goSongsOrTransform(); return; }
+    $('disc-char').textContent = c.name ? (c.name + "'s discs") : '';
+    const remembered = (G.song && G.song.id) || rememberedSongId(c.id);
+    this.i = Math.max(0, this.songs.findIndex(s => s.id === remembered));
+    if (this.i < 0) this.i = 0;
     this.playing = -1;
-    setFocus([...list.children], sel, k => this.cover(k));
+    const rack = $('disc-rack'); rack.innerHTML = '';
+    const row = document.createElement('div'); row.className = 'disc-row'; row.id = 'disc-row';
+    this.songs.forEach((s, i) => {
+      const slot = document.createElement('div'); slot.className = 'disc-slot'; slot.dataset.i = String(i);
+      const cover = s.cover || '';
+      slot.innerHTML = `<div class="cd-arm"><div class="cd"><div class="cd-label" style="background-image:url('${cover}')"></div><div class="cd-hub"></div><div class="cd-gloss"></div></div></div>
+        <div class="jewel"><div class="jewel-spine"></div><div class="jewel-face">${cover ? `<img src="${cover}" alt="">` : ''}<div class="jewel-sheen"></div></div></div>`;
+      slot.addEventListener('click', e => { e.stopPropagation(); if (this.i === i) this.confirm(); else this.select(i); });
+      row.appendChild(slot);
+    });
+    rack.appendChild(row);
+    this._bindSwipe(rack);
+    this.select(this.i, true);
+    setFocus([$('song-confirm')]);
+    this._waveT = 0;
+    this._waveBins = new Uint8Array(128);
+    this._waveSmooth = [];
+    this._tintWave();
   },
-  cover(i) {                           // big cover + song name for the focused song (if it has one)
-    const s = G.char.songs[i], w = $('songs-cover-wrap'); w.classList.toggle('on', !!(s && s.cover));
-    if (s && s.cover) { $('songs-cover').src = s.cover; $('songs-cover-name').textContent = s.title; }
+  _tintWave() {
+    this._waveColor = songWaveColor(G.char, this.songs[this.i]);
   },
-  preview(i) {
-    this.cover(i);
-    if (this.playing === i) return;
-    const s = G.char.songs[i]; this.playing = i; focus.i = i; markFocus();
-    [...$('song-list').children].forEach((el, k) => el.classList.toggle('playing', k === i));
-    AudioManager.preview(s.file, s.previewStart, s.previewLength);
-    clearTimeout(this._t); this._t = setTimeout(() => { if (this.playing === i) { this.playing = -1; [...$('song-list').children].forEach(el => el.classList.remove('playing')); } }, s.previewLength * 1000);
+  update() { this.drawWave(); },
+  drawWave() {
+    const cv = $('disc-wave'); if (!cv) return;
+    const g = cv.getContext('2d'); if (!g) return;
+    const w = cv.width, h = cv.height, col = this._waveColor || '#ff8a2a';
+    this._waveT = (this._waveT || 0) + 1;
+    const t = this._waveT, n = 64;
+    const bins = this._waveBins || (this._waveBins = new Uint8Array(128));
+    const live = !!(AudioManager.musicLevels && AudioManager.musicLevels(bins));
+    if (!this._waveSmooth || this._waveSmooth.length !== n) this._waveSmooth = new Array(n).fill(0.12);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#08060c';
+    g.fillRect(0, 0, w, h);
+    // soft character wash at the edges
+    const wash = g.createRadialGradient(w / 2, h * 0.45, 80, w / 2, h * 0.5, 720);
+    wash.addColorStop(0, 'rgba(8,6,12,0)');
+    wash.addColorStop(1, col + '33');
+    g.fillStyle = wash; g.fillRect(0, 0, w, h);
+    const midY = h * 0.48, barW = w / n;
+    g.save();
+    g.shadowColor = col; g.shadowBlur = 16;
+    for (let i = 0; i < n; i++) {
+      let v;
+      if (live) {
+        const b = 2 + Math.floor((i / n) * 72);
+        v = (bins[Math.min(bins.length - 1, b)] || 0) / 255;
+      } else {
+        v = 0.16 + 0.16 * Math.abs(Math.sin(t * 0.045 + i * 0.33)) + 0.07 * Math.abs(Math.sin(t * 0.08 + i * 0.19));
+      }
+      const sm = this._waveSmooth[i] = this._waveSmooth[i] * 0.72 + v * 0.28;
+      // Dim bars behind the jackets / title / buttons so they stay readable.
+      const nx = (i + 0.5) / n - 0.5;
+      const dim = 0.22 + 0.78 * Math.min(1, Math.abs(nx) * 2.15);
+      const bh = (28 + sm * 300) * dim;
+      const x = i * barW + 1.5;
+      g.globalAlpha = 0.32 + sm * 0.5;
+      g.fillStyle = col;
+      g.fillRect(x, midY - bh / 2, Math.max(2, barW - 3), bh);
+    }
+    g.restore();
+    // Center veil over the wave
+    const veil = g.createRadialGradient(w / 2, midY, 40, w / 2, midY, 540);
+    veil.addColorStop(0, 'rgba(8,6,12,0.62)');
+    veil.addColorStop(0.45, 'rgba(8,6,12,0.28)');
+    veil.addColorStop(1, 'rgba(8,6,12,0.5)');
+    g.fillStyle = veil; g.fillRect(0, 0, w, h);
   },
-  confirm() { G.song = G.char.songs[focus.i]; AudioManager.stopMusic(); AudioManager.sfx('confirm'); this.playing = -1; go(VN); },
-  exit() { AudioManager.stopMusic(); clearTimeout(this._t); }
+  _bindSwipe(el) {
+    if (this._ptr) { el.removeEventListener('pointerdown', this._ptr.d); el.removeEventListener('pointerup', this._ptr.u); el.removeEventListener('pointercancel', this._ptr.u); }
+    let x0 = 0, y0 = 0, pid = null;
+    const d = e => { pid = e.pointerId; x0 = e.clientX; y0 = e.clientY; };
+    const u = e => {
+      if (pid == null || e.pointerId !== pid) return; pid = null;
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+      this.move(dx < 0 ? 1 : -1);
+    };
+    this._ptr = { d, u };
+    el.addEventListener('pointerdown', d); el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u);
+  },
+  layout() {
+    const slots = [...document.querySelectorAll('#disc-row .disc-slot')];
+    slots.forEach((el, i) => {
+      const d = i - this.i;
+      el.classList.toggle('on', i === this.i);
+      el.style.transform = `translateX(${d * 470}px) scale(${i === this.i ? 1 : 0.72})`;
+      el.style.opacity = String(Math.abs(d) > 2 ? 0 : (i === this.i ? 1 : 0.72));
+      el.style.zIndex = String(20 - Math.abs(d));
+      el.style.pointerEvents = Math.abs(d) > 2 ? 'none' : '';
+    });
+    const s = this.songs[this.i];
+    $('disc-title').textContent = (s && s.title) || '';
+    $('disc-sub').textContent = s ? ((s.artist || '') + (s.previewLength ? '  ·  preview' : '')) : '';
+  },
+  select(i, fromEnter) {
+    const n = this.songs.length; if (!n) return;
+    this.i = (i + n) % n;
+    this._tintWave();
+    this.layout();
+    this.preview(this.i, fromEnter);
+  },
+  move(dir) { AudioManager.sfx('select'); this.select(this.i + dir); },
+  preview(i, fromEnter) {
+    const s = this.songs[i]; if (!s || !s.file) return;
+    if (this.playing === i && !fromEnter) return;
+    this.playing = i;
+    AudioManager.unlock && AudioManager.unlock();
+    AudioManager.preview(s.file, s.previewStart || 0, s.previewLength || 10);
+    clearTimeout(this._t);
+    this._t = setTimeout(() => { if (this.playing === i) this.playing = -1; }, (s.previewLength || 10) * 1000);
+  },
+  confirm() {
+    const s = this.songs[this.i]; if (!s) return;
+    G.song = s; rememberSong(G.char, s);
+    AudioManager.stopMusic(); AudioManager.sfx('confirm'); this.playing = -1;
+    if (G.mode === 'story') go(Transform);
+    else go(VN);
+  },
+  back() {
+    AudioManager.stopMusic(); AudioManager.sfx('select'); this.playing = -1;
+    go(CharSelect);
+  },
+  exit() { AudioManager.stopMusic(); clearTimeout(this._t); this.playing = -1; }
 };
 $('scr-songs').addEventListener('click', e => {
+  if (e.target.closest('#disc-prev')) { Songs.move(-1); return; }
+  if (e.target.closest('#disc-next')) { Songs.move(1); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
-  if (b.dataset.act === 'back') go(CharSelect); if (b.dataset.act === 'confirm') Songs.confirm();
+  if (b.dataset.act === 'back') Songs.back();
+  if (b.dataset.act === 'confirm') Songs.confirm();
 });
 
 // ============================================================
@@ -548,8 +690,7 @@ const VN = {
   end() {
     clearInterval(this.timer); this.typing = false;
     if (G.mode === 'story' && G.vnPhase !== 'after' && G.chapter && G.chapter.choice) { go(CharSelect); return; }
-    G.song = G.song || pickSong(G.char);
-    go(Transform);
+    goSongsOrTransform();
   },
   back() {
     clearInterval(this.timer); this.typing = false; AudioManager.sfx('select');
@@ -811,6 +952,13 @@ const Fight = {
     this.p = makeFighter(c, { x: this.vs ? 360 : 200, y: 610, face: 1, id: 'p1' });
     this.player = this.p; this.foe = null; this._io = null; this.vsWinner = null;
     this.items = []; this.decals = [];
+    // Always clear Fight.boss and Ch.1 script flags. Leaving a Flying Armor pointer
+    // here leaked a named HP bar into Free Mission 1 (and the boss never spawned).
+    this.boss = null; this.scriptLock = false; this.stageHold = false;
+    this.stageX = 0; this.worldScroll = 0; this.ch1Phase = null; this.ch1Talk = null;
+    this.ch1Events = null; this.finaleKill = false; this.gap = 0; this.exitBloom = 0;
+    this.collapseT = 0; this.debris = []; this.roofHole = null; this.chrisCut = null;
+    this._finaleVid = false; this._talkDone = null;
     if (window.SOTS_CH1 && SOTS_CH1.isTrain(this.st)) SOTS_CH1.enter(this);
     if (this.vs) {
       this.foe = makeFighter(this.foeC, { x: 900, y: 610, face: -1, id: 'p2' });
@@ -1035,8 +1183,12 @@ const Fight = {
     if (!Number.isFinite(p.y)) p.y = (st.laneTop + st.laneBottom) / 2;
     if (!Number.isFinite(p.z)) { p.z = 0; p.vz = 0; }
     if (!Number.isFinite(this.camX)) this.camX = 0;
-    p.y = clamp(p.y, st.laneTop, st.laneBottom);
-    const lo = this.lock ? this.lock + 40 : 40, hi = this.lock ? this.lock + W - 40 : st.length - 40;
+    // During the roof-smash drop, allow the player to sink through the hole.
+    if (!(this.scriptLock && this.ch1Phase === 'roofsmash' && (this.roofSmashT || 0) > 44)) {
+      p.y = clamp(p.y, st.laneTop, st.laneBottom);
+    }
+    const len = (window.SOTS_CH1 && SOTS_CH1.walkLength(this)) || st.length;
+    const lo = this.lock != null ? this.lock + 40 : 40, hi = this.lock != null ? this.lock + W - 40 : len - 40;
     const x0 = Number.isFinite(p.x) ? p.x : this.camX + 200;
     p.x = clamp(x0, Math.max(lo, this.camX + 30), Math.min(hi, this.camX + W - 30));
     if (!Number.isFinite(p.x)) p.x = 200;
@@ -1315,25 +1467,34 @@ const Fight = {
   },
   // ---------------- enemies ----------------
   updateWaves() {
-    const st = this.st, p = this.p, train = window.SOTS_CH1 && SOTS_CH1.isTrain(st);
+    const st = this.st, p = this.p;
+    const ch1 = window.SOTS_CH1 && SOTS_CH1.isTrain(st);
+    const interior = !!(window.SOTS_CH1 && SOTS_CH1.isInterior(this));
+    const train = ch1 && !interior;   // roof: progress is stageX; interior walks like a city stage
     if (this.vs || !st.waves) return;
     if (this.scriptLock) return;
+    const area = interior ? 'interior' : 'forest';
+    const waveArea = w => w.area || 'forest';
+    const len = (window.SOTS_CH1 && SOTS_CH1.walkLength(this)) || st.length;
     const progress = train ? (this.stageX || 0) : p.x;
-    if (!this.wave && this.waveIdx < st.waves.length && progress >= st.waves[this.waveIdx].triggerX && this.state === 'play') {
-      const w = st.waves[this.waveIdx]; this.wave = w;
-      this.lock = train ? 0 : clamp(w.triggerX - 450, 0, st.length - W);
-      if (train) this.stageHold = true;
-      this.pending = w.spawns.map(s => ({ ...s, at: this.t + s.delay })); this.goArrow = 0;
-      this.banner = { text: w.label, sub: w.boss ? 'A giant Noisy approaches!' : '', t: 0, dur: w.boss ? 150 : 90, warn: !!w.boss };
-      if (w.boss) AudioManager.sfx('alarm');
+    if (!this.wave && this.waveIdx < st.waves.length && this.state === 'play') {
+      const w = st.waves[this.waveIdx];
+      if (waveArea(w) === area && progress >= w.triggerX) {
+        this.wave = w;
+        this.lock = train ? 0 : clamp(w.triggerX - 450, 0, Math.max(0, len - W));
+        if (train) this.stageHold = true;
+        this.pending = w.spawns.map(s => ({ ...s, at: this.t + s.delay })); this.goArrow = 0;
+        this.banner = { text: w.label, sub: w.boss ? 'A giant Noisy approaches!' : '', t: 0, dur: w.boss ? 150 : 90, warn: !!w.boss };
+        if (w.boss) AudioManager.sfx('alarm');
+      }
     }
     for (const s of this.pending) if (!s.done && this.t >= s.at) { s.done = true; this.spawn(s); }
-    const alive = this.enemies.filter(e => !e.gone && !(e.def && (e.def.flyingArmor || (train && e.def.boss && e.type === 'flying_armor'))));
+    const alive = this.enemies.filter(e => !e.gone && !(e.def && (e.def.flyingArmor || (ch1 && e.def.boss && e.type === 'flying_armor'))));
     if (this.wave && this.pending.every(s => s.done) && alive.length === 0) {
       const last = this.waveIdx === st.waves.length - 1;
       this.wave = null; this.lock = train ? 0 : null; this.waveIdx++;
       if (train) this.stageHold = false;
-      if (last && train) { if (window.SOTS_CH1) SOTS_CH1.onLastWaveCleared(this); }
+      if (last && ch1) { if (window.SOTS_CH1) SOTS_CH1.onLastWaveCleared(this); }
       else if (last) { this.state = 'clear'; this.endT = 170; this.setP('victory'); this.banner = { text: 'MISSION CLEAR!', sub: '', t: 0, dur: 999 }; AudioManager.sfx('confirm'); }
       else this.goArrow = train ? 0 : 1;
     }
@@ -1405,6 +1566,16 @@ const Fight = {
   },
   updateCamera() {
     const p = this.player || this.p, st = this.st;
+    if (window.SOTS_CH1 && SOTS_CH1.isInterior(this)) {
+      const len = SOTS_CH1.interiorLength(this);
+      let target;
+      if (this.lock != null) target = this.lock;
+      else target = clamp((p && p.x || 0) - 480, 0, Math.max(0, len - W));
+      if (!Number.isFinite(this.camX)) this.camX = Number.isFinite(target) ? target : 0;
+      if (!Number.isFinite(target)) return;
+      this.camX += (target - this.camX) * 0.12; if (Math.abs(target - this.camX) < 0.5) this.camX = target;
+      return;
+    }
     if (window.SOTS_CH1 && SOTS_CH1.isTrain(st)) { this.camX = 0; return; }
     if (!Number.isFinite(p.x)) this.clampPlayer();
     let target;
@@ -1699,8 +1870,11 @@ const Fight = {
     if (!this.vs) {
       ctx.textAlign = 'right'; ctx.font = '700 24px Pixelify';
       const alive = this.enemies.filter(e => !e.dead).length + this.pending.filter(s => !s.done).length;
-      if (this.wave) this.txt(`${this.wave.boss ? 'BOSS' : this.wave.label}  -  Noisy: ${alive}`, 1260, 38, '#fff');
-      else this.txt(`Stage ${Math.min(this.waveIdx + 1, this.st.waves.length)} / ${this.st.waves.length}`, 1260, 38, '#fffa');
+      const hud = (window.SOTS_CH1 && SOTS_CH1.isTrain(this.st) && SOTS_CH1.hudLabel)
+        ? SOTS_CH1.hudLabel(this, alive)
+        : (this.wave ? `${this.wave.boss ? 'BOSS' : this.wave.label}  -  Noisy: ${alive}`
+                     : `Stage ${Math.min(this.waveIdx + 1, this.st.waves.length)} / ${this.st.waves.length}`);
+      this.txt(hud, 1260, 38, this.wave ? '#fff' : '#fffa');
       if (this.goArrow && !this.wave && this.state === 'play' && Math.floor(this.t / 20) % 2) { ctx.font = '700 64px Pixelify'; this.txt('GO \u25B6', 1240, 220, '#ffd36a', 8); }
     }
     // combo
@@ -1709,7 +1883,10 @@ const Fight = {
       ctx.font = '700 72px Pixelify'; this.txt(String(this.combo), 0, 0, '#ffd36a', 8); ctx.font = '700 28px Pixelify'; this.txt('HIT COMBO!', 0, 34, '#fff', 6); ctx.restore();
     }
     // boss bar
-    const b = this.boss; if (b && !b.gone && ((this.wave && this.wave.boss) || (b.def && b.def.flyingArmor))) { ctx.textAlign = 'left'; ctx.font = '700 22px Pixelify'; this.txt(b.def.name.toUpperCase(), 290, 622, '#ff9a6a'); bar(290, 630, 700, 18, Math.max(0, b.hp) / b.hpMax, '#c22', '#ff6a3c'); }
+    const b = this.boss;
+    const bossLive = b && !b.gone && this.enemies.includes(b);
+    const showBossBar = bossLive && ((this.wave && this.wave.boss) || (b.def && b.def.flyingArmor && window.SOTS_CH1 && SOTS_CH1.isTrain(this.st)));
+    if (showBossBar) { ctx.textAlign = 'left'; ctx.font = '700 22px Pixelify'; this.txt(b.def.name.toUpperCase(), 290, 622, '#ff9a6a'); bar(290, 630, 700, 18, Math.max(0, b.hp) / b.hpMax, '#c22', '#ff6a3c'); }
     // controls + move list live on the pause screen now (v8); just a small hint here
     ctx.textAlign = 'right'; ctx.font = '16px Pixelify'; this.txt('P / Esc: Pause & Moves', W - 14, H - 12, '#ffffff88', 0);
     // banner
@@ -1732,7 +1909,12 @@ const Fight = {
 // ============================================================
 // scene switching, overlay buttons, keyboard routing, loop
 // ============================================================
-function go(scene) { if (G.scene && G.scene.exit) G.scene.exit(); overlay(null); G.scene = scene; G.log.push(Object.keys(SCENES).find(k => SCENES[k] === scene)); scene.enter(); }
+function go(scene) {
+  if (G.scene && G.scene.exit) G.scene.exit(); overlay(null);
+  // Title track stays only on intro + title (Story/Free Battle/Options sit on the title screen).
+  if (scene !== Intro && scene !== Title) stopTitleMusic();
+  G.scene = scene; G.log.push(Object.keys(SCENES).find(k => SCENES[k] === scene)); scene.enter();
+}
 const SCENES = { Intro, Title, Options, Missions, CharSelect, Songs, VN, Transform, Fight };
 window.SOTS.SCENES = SCENES; window.SOTS.go = go;
 window.SOTS.W = W; window.SOTS.H = H; window.SOTS.ctx = ctx; window.SOTS.img = img;
@@ -1775,8 +1957,10 @@ Input.onPress(a => {
     if (a === 'up') moveFocus(-1); if (a === 'down') moveFocus(1);
     if (a === 'confirm') Missions.pick(); if (a === 'pause' || a === 'back') Missions.back();
   } else if (s === Songs) {
-    if (a === 'up') { moveFocus(-1); Songs.preview(focus.i); } if (a === 'down') { moveFocus(1); Songs.preview(focus.i); }
-    if (a === 'confirm' || a === 'light') Songs.confirm(); if (a === 'pause' || a === 'back' || a === 'heavy') go(CharSelect);
+    if (a === 'left' || a === 'up') Songs.move(-1);
+    if (a === 'right' || a === 'down') Songs.move(1);
+    if (a === 'confirm' || a === 'light') Songs.confirm();
+    if (a === 'pause' || a === 'back' || a === 'heavy') Songs.back();
   } else if (s === CharSelect) {
     if (['left', 'right', 'up', 'down'].includes(a)) CharSelect.move(a);
     if (a === 'confirm' || a === 'light') CharSelect.confirm(); if (a === 'pause' || a === 'back' || a === 'heavy') CharSelect.back();
@@ -1828,7 +2012,7 @@ window.SOTS.debug = {
     else G.char = G.char || D.characters[G.mission.character];
     G.song = (G.char.songs && G.char.songs[0]) || G.song;
     const raw = String(sceneName || '');
-    const jump = /^(boss|finale|ch1boss|ch1finale)$/i.test(raw) ? raw.toLowerCase() : null;
+    const jump = /^(boss|finale|ch1boss|ch1finale|smash|ch1smash|interior|ch1interior|flee|ch1flee)$/i.test(raw) ? raw.toLowerCase() : null;
     if (jump) {
       if (!findMission('ch1')) { go(Title); return; }
       G.mission = findMission('ch1'); G.mode = G.mode || 'story';
@@ -1851,7 +2035,7 @@ preloadAll().then(() => {
   document.fonts && document.fonts.load('20px Pixelify');
   requestAnimationFrame(frame);
   const bootChar = params.get('char'), bootScene = params.get('scene');
-  if (bootScene && /^(boss|finale|ch1boss|ch1finale)$/i.test(bootScene)) {
+  if (bootScene && /^(boss|finale|ch1boss|ch1finale|smash|ch1smash|interior|ch1interior|flee|ch1flee)$/i.test(bootScene)) {
     SOTS.debug.startAt(bootScene, bootChar || 'hibiki');
   } else if (bootChar && D.characters[bootChar] && bootScene) {
     SOTS.debug.startAt(bootScene, bootChar);
