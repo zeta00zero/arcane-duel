@@ -52,6 +52,7 @@ function preloadAll() {
     const b = (m.stage && m.stage.background) || {};
     if (m.vnBackground) list.push(m.vnBackground);
     if (b.kind === 'train') ['sky', 'far', 'mid', 'tunnel', 'windowTunnel', 'train', 'trainIce', 'portalBack', 'portalFrame', 'interior', 'interiorFg', 'chrisChibi'].forEach(k => b[k] && list.push(b[k]));
+    else if (b.kind === 'concert') { if (window.SOTS_M2) list.push(...SOTS_M2.assets()); }
     else if (b.layers) list.push(...b.layers.map(l => l.src));
     else list.push(b.far, b.near);
   });
@@ -192,6 +193,7 @@ function pickSong(c) {
   const id = rememberedSongId(c.id);
   return list.find(s => s.id === id) || list[0] || G.song || null;
 }
+function skipIntroTransform() { return !!(G.mode === 'story' && G.chapter && G.chapter.skipTransform); }
 function goSongsOrTransform() {
   if (characterSongs(G.char).length) { go(Songs); return; }
   G.song = pickSong(G.char);
@@ -311,7 +313,7 @@ $('scr-title').addEventListener('click', e => { if (!G.started) { Title.unlock()
 // ============================================================
 const Missions = {
   kind() { return G.list || (G.mode === 'story' ? 'story' : G.mode === 'vs' ? 'maps' : 'free'); },
-  items() { return this.kind() === 'story' ? ((D.story && D.story.chapters) || []) : D.missions; },
+  items() { return this.kind() === 'story' ? ((D.story && D.story.chapters) || []) : D.missions.filter(m => !m.story); },   // story-only missions (m2) stay out of Free Mission
   enter() {
     show('scr-missions');
     const kind = this.kind();
@@ -640,6 +642,7 @@ const Songs = {
     const s = this.songs[this.i]; if (!s) return;
     G.song = s; rememberSong(G.char, s);
     AudioManager.stopMusic(); AudioManager.sfx('confirm'); this.playing = -1;
+    if (skipIntroTransform()) { go(Fight); return; }
     if (G.mode === 'story') go(Transform);
     else go(VN);
   },
@@ -960,6 +963,8 @@ const Fight = {
     this.collapseT = 0; this.debris = []; this.roofHole = null; this.chrisCut = null;
     this._finaleVid = false; this._talkDone = null;
     if (window.SOTS_CH1 && SOTS_CH1.isTrain(this.st)) SOTS_CH1.enter(this);
+    this.m2 = null;   // cleared every fight; set by SOTS_M2.enter on the concert stage
+    if (window.SOTS_M2 && SOTS_M2.isConcert(this.st)) SOTS_M2.enter(this);
     if (this.vs) {
       this.foe = makeFighter(this.foeC, { x: 900, y: 610, face: -1, id: 'p2' });
       preloadVideo(charVideos(c).concat(charVideos(this.foeC)));
@@ -971,7 +976,7 @@ const Fight = {
       ? { text: 'VS BATTLE', sub: c.name + '  vs  ' + this.foeC.name, t: 0, dur: 100 }
       : { text: 'MISSION START', sub: G.mission.title, t: 0, dur: 120 };
   },
-  exit() { overlay(null); },
+  exit() { overlay(null); if (window.SOTS_M2 && this.m2) SOTS_M2.exit(this); },
   // ---------------- update ----------------
   update() {
     if (this.paused || this.state === 'video') { if (this.paused && Input.consume('pause')) this.resume(); return; }
@@ -979,6 +984,7 @@ const Fight = {
     if (this.slowmo > 0 && this.state === 'play') { this.slowmo--; if (this.slowmo % 2) return; }   // finisher slow-mo: half speed
     this.t++;
     if (window.SOTS_CH1 && SOTS_CH1.isTrain(this.st) && this.state !== 'video') SOTS_CH1.update(this);
+    if (window.SOTS_M2 && SOTS_M2.isConcert(this.st) && this.state !== 'video') SOTS_M2.update(this);
     if (this.banner) { this.banner.t++; if (this.banner.t > this.banner.dur) this.banner = null; }
     if (this.flash > 0) this.flash--;
     if (this.shake > 0) this.shake *= 0.85, this.shake < 0.5 && (this.shake = 0);
@@ -1190,6 +1196,7 @@ const Fight = {
     const len = (window.SOTS_CH1 && SOTS_CH1.walkLength(this)) || st.length;
     const lo = this.lock != null ? this.lock + 40 : 40, hi = this.lock != null ? this.lock + W - 40 : len - 40;
     const x0 = Number.isFinite(p.x) ? p.x : this.camX + 200;
+    if (this.m2 && this.m2.freeMove) return;   // Mission 2: Tsubasa is kicked off the stage edge
     p.x = clamp(x0, Math.max(lo, this.camX + 30), Math.min(hi, this.camX + W - 30));
     if (!Number.isFinite(p.x)) p.x = 200;
   },
@@ -1353,7 +1360,8 @@ const Fight = {
     this.hurtFighter(target, targetC, m.dmg, dir, m.shake, !!m.launch);
   },
   hitEnemy(e, m, dir) {
-    const def = e.def; e.hp -= m.dmg; e.flash = 6;
+    const def = e.def;
+    e.hp -= m.dmg; e.flash = 6;
     this.combo++; this.comboT = 100; this.comboPop = 10; this.stats.hits++; this.stats.maxCombo = Math.max(this.stats.maxCombo, this.combo);
     const p = this.p; p.meter = Math.min(this.c.ultimate.meterMax, p.meter + m.meter);
     // finisher = big hit (>= 15 dmg) or the last strike of a combo chain (no follow-up)
@@ -1388,6 +1396,7 @@ const Fight = {
       return;
     }
     e.dead = true; e.state = 'dying'; e.t = 0; this.stats.kills++; AudioManager.sfx('dust'); this.rollDrop(e);
+    if (e.def && e.def.maria && window.SOTS_M2) SOTS_M2.onKill(this, e);
   },
   eHeight(e) { const m = META[e.def.sheet]; return m.cell[1] * e.def.scale * 0.9; },
   spawnMoveFx(m, p) {
@@ -1468,6 +1477,7 @@ const Fight = {
   // ---------------- enemies ----------------
   updateWaves() {
     const st = this.st, p = this.p;
+    if (window.SOTS_M2 && SOTS_M2.isConcert(st)) return;   // Mission 2: scripted beats, no waves
     const ch1 = window.SOTS_CH1 && SOTS_CH1.isTrain(st);
     const interior = !!(window.SOTS_CH1 && SOTS_CH1.isInterior(this));
     const train = ch1 && !interior;   // roof: progress is stageX; interior walks like a city stage
@@ -1508,6 +1518,8 @@ const Fight = {
     if (def.boss) this.boss = e;
   },
   updateEnemy(e) {
+    if (e.def && e.def.maria && window.SOTS_M2) { SOTS_M2.updateMaria(this, e); return; }
+    if (e.m2add && window.SOTS_M2 && SOTS_M2.isConcert(this.st) && SOTS_M2.frozenAdds(this)) { e.t++; e.vx = 0; return; }
     if (e.def && e.def.flyingArmor && window.SOTS_CH1) { SOTS_CH1.updateBoss(this, e); return; }
     const p = this.p, def = e.def, A = def.attack; e.t++; if (e.flash > 0) e.flash--;
     e.x += e.vx; e.vx *= 0.86; if (Math.abs(e.vx) < 0.05) e.vx = 0;
@@ -1577,6 +1589,7 @@ const Fight = {
       return;
     }
     if (window.SOTS_CH1 && SOTS_CH1.isTrain(st)) { this.camX = 0; return; }
+    if (window.SOTS_M2 && SOTS_M2.isConcert(st)) { this.camX = 0; return; }
     if (!Number.isFinite(p.x)) this.clampPlayer();
     let target;
     if (this.lock != null) target = this.lock;
@@ -1666,13 +1679,15 @@ const Fight = {
     for (const o of list) o.e ? this.drawEnemy(o.e, cam) : this.drawPlayer(cam, o.p, o.c);
     this.drawFx(cam);
     if (window.SOTS_CH1 && SOTS_CH1.isTrain(this.st)) SOTS_CH1.drawFG(this);
+    if (window.SOTS_M2 && SOTS_M2.isConcert(this.st)) SOTS_M2.drawFG(this);
     ctx.restore();
-    if (this.state !== 'done') this.drawHUD();                 // result screen: clean backdrop
+    if (this.state !== 'done' && !(this.m2 && (this.m2.phase === 'cutscene'))) this.drawHUD();   // result screen: clean backdrop; m2 cutscene is full-screen
     if (this.flash) { ctx.globalAlpha = Math.min(0.8, this.flash / 12); ctx.fillStyle = this.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   },
   drawBG() {
     const bg = this.st.background, cam = this.camX;
     if (window.SOTS_CH1 && SOTS_CH1.isTrain(this.st)) { SOTS_CH1.drawBG(this); return; }
+    if (window.SOTS_M2 && SOTS_M2.isConcert(this.st)) { SOTS_M2.drawBG(this); return; }
     if (bg.layers) { for (const L of bg.layers) drawBGLayer(L, cam); return; }   // data-driven parallax layers, back to front
     const far = img(bg.far), near = img(bg.near);                               // legacy 2-layer stages
     const fw = far.naturalWidth ? far.width * (H / far.height) : W, fy = bg.farY ?? -60;
@@ -1748,6 +1763,7 @@ const Fight = {
     let x = e.x - cam, y = e.y - e.z, sy = 1, rot = 0, fr = def.frame;
     const wa = def.anims && def.anims.walk;
     if (def.flyingArmor && window.SOTS_CH1) fr = SOTS_CH1.bossFrame(e);
+    else if (def.maria && window.SOTS_M2) fr = SOTS_M2.mariaFrame(this, e);
     else if (wa && (e.state === 'walk' || e.state === 'enter') && (e.still || 0) < 10) fr = strideFrame(wa, e.wd || 0, def.scale);
     if (e.state === 'walk' || e.state === 'enter') { if (def.hops) { y -= Math.abs(Math.sin(e.t * 0.12)) * 16; sy = 1 + Math.sin(e.t * 0.24) * 0.06; } else if (!wa) { rot = Math.sin(e.t * 0.15 + e.seed) * 0.05; } }
     if (e.state === 'windup') { x += Math.sin(e.t * 1.7) * 3; sy = 1 - 0.06 * Math.min(1, e.t / def.attack.windup); }
@@ -1870,7 +1886,8 @@ const Fight = {
     if (!this.vs) {
       ctx.textAlign = 'right'; ctx.font = '700 24px Pixelify';
       const alive = this.enemies.filter(e => !e.dead).length + this.pending.filter(s => !s.done).length;
-      const hud = (window.SOTS_CH1 && SOTS_CH1.isTrain(this.st) && SOTS_CH1.hudLabel)
+      const hud = (window.SOTS_M2 && SOTS_M2.isConcert(this.st)) ? SOTS_M2.hudLabel(this, alive)
+        : (window.SOTS_CH1 && SOTS_CH1.isTrain(this.st) && SOTS_CH1.hudLabel)
         ? SOTS_CH1.hudLabel(this, alive)
         : (this.wave ? `${this.wave.boss ? 'BOSS' : this.wave.label}  -  Noisy: ${alive}`
                      : `Stage ${Math.min(this.waveIdx + 1, this.st.waves.length)} / ${this.st.waves.length}`);
@@ -1885,8 +1902,9 @@ const Fight = {
     // boss bar
     const b = this.boss;
     const bossLive = b && !b.gone && this.enemies.includes(b);
-    const showBossBar = bossLive && ((this.wave && this.wave.boss) || (b.def && b.def.flyingArmor && window.SOTS_CH1 && SOTS_CH1.isTrain(this.st)));
+    const showBossBar = bossLive && ((this.wave && this.wave.boss) || (b.def && b.def.flyingArmor && window.SOTS_CH1 && SOTS_CH1.isTrain(this.st)) || (b.def && b.def.maria && window.SOTS_M2 && SOTS_M2.showBossBar(this)));
     if (showBossBar) { ctx.textAlign = 'left'; ctx.font = '700 22px Pixelify'; this.txt(b.def.name.toUpperCase(), 290, 622, '#ff9a6a'); bar(290, 630, 700, 18, Math.max(0, b.hp) / b.hpMax, '#c22', '#ff6a3c'); }
+    if (window.SOTS_M2 && SOTS_M2.isConcert(this.st)) SOTS_M2.drawHUD(this);
     // controls + move list live on the pause screen now (v8); just a small hint here
     ctx.textAlign = 'right'; ctx.font = '16px Pixelify'; this.txt('P / Esc: Pause & Moves', W - 14, H - 12, '#ffffff88', 0);
     // banner
@@ -2013,6 +2031,12 @@ window.SOTS.debug = {
     G.song = (G.char.songs && G.char.songs[0]) || G.song;
     const raw = String(sceneName || '');
     const jump = /^(boss|finale|ch1boss|ch1finale|smash|ch1smash|interior|ch1interior|flee|ch1flee)$/i.test(raw) ? raw.toLowerCase() : null;
+    const m2jump = /^m2(cut|kick|lights|fight|p1|p2)$/i.test(raw) ? raw.toLowerCase() : null;
+    if (m2jump && findMission('m2')) {
+      G.mission = findMission('m2'); G.mode = 'story'; G.chapter = ((D.story && D.story.chapters) || []).find(c => c.id === 'm2') || null;
+      G.char = D.characters.tsubasa; G.song = pickSong(G.char);
+      go(Fight); if (window.SOTS_M2) SOTS_M2.jumpTo(Fight, m2jump); return;
+    }
     if (jump) {
       if (!findMission('ch1')) { go(Title); return; }
       G.mission = findMission('ch1'); G.mode = G.mode || 'story';
@@ -2035,7 +2059,9 @@ preloadAll().then(() => {
   document.fonts && document.fonts.load('20px Pixelify');
   requestAnimationFrame(frame);
   const bootChar = params.get('char'), bootScene = params.get('scene');
-  if (bootScene && /^(boss|finale|ch1boss|ch1finale|smash|ch1smash|interior|ch1interior|flee|ch1flee)$/i.test(bootScene)) {
+  if (bootScene && /^m2(cut|kick|lights|fight|p1|p2)$/i.test(bootScene)) {
+    SOTS.debug.startAt(bootScene, 'tsubasa');
+  } else if (bootScene && /^(boss|finale|ch1boss|ch1finale|smash|ch1smash|interior|ch1interior|flee|ch1flee)$/i.test(bootScene)) {
     SOTS.debug.startAt(bootScene, bootChar || 'hibiki');
   } else if (bootChar && D.characters[bootChar] && bootScene) {
     SOTS.debug.startAt(bootScene, bootChar);

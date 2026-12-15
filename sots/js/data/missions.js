@@ -133,6 +133,28 @@ SOTS_DATA.missions = [
           ] }
       ]
     }
+  },
+  {
+    id: 'm2',
+    title: 'Mission 2 - Queens of Music',
+    blurb: "Tsubasa's concert turns into a hostage crisis. Face Maria and her Black Gungnir.",
+    character: 'tsubasa',
+    story: true,
+    vnBackground: 'assets/img/m2/m2_stage_composite.png',
+    stage: {
+      kind: 'concert',
+      background: {
+        kind: 'concert',
+        back: 'assets/img/m2/m2_stage_back.png',
+        floor: 'assets/img/m2/m2_stage_floor.png',
+        fg: 'assets/img/m2/m2_stage_fg.png',
+        shadow: 0.4, rim: 'rgba(20,10,40,0.85)'
+      },
+      drops: { noisy: [ { item: 'small', chance: 0.15 } ], blob: [ { item: 'small', chance: 0.15 } ] },
+      length: 1280,
+      laneTop: 560, laneBottom: 690,
+      waves: []
+    }
   }
 ];
 
@@ -171,6 +193,20 @@ SOTS_DATA.story = {
         { speaker: 'Hibiki', portrait: 'uniform', text: 'Leave this roof to me!' }
       ],
       mission: 'ch1'
+    },
+    {
+      id: 'm2',
+      title: 'Mission 2',
+      blurb: "Tsubasa's concert with the diva Maria. Maria reveals Black Gungnir.",
+      locked: false,
+      comingSoon: false,
+      vnBackground: 'assets/img/m2/m2_stage_composite.png',
+      dialogue: [
+        { speaker: 'Narrator', text: 'The Queens of Music concert: Tsubasa takes the stage together with the diva Maria.' }
+      ],
+      choice: ['tsubasa'],
+      skipTransform: true,
+      mission: 'm2'
     }
   ]
 };
