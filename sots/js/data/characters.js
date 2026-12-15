@@ -299,6 +299,13 @@ SOTS_DATA.enemies = {
     attack: { range: 150, windup: 46, lunge: 18, lungeSpeed: 6, dmg: 16, cooldown: [80, 130], shake: 10, knockdown: 0.5 },   // knockdown = chance a hit floors Hibiki
     dust: ['#2b2b2b', '#444', '#5a5550', '#1a1a1a', '#77706a']
   },
+  maria: {
+    name: 'Maria - Black Gungnir', sheet: 'm2/maria_anim', frame: 'idle0',
+    facesRight: true, scale: 0.82, maria: true,
+    hp: 600, speed: 2.0, width: 80, weight: 6, armor: true, boss: true,
+    attack: { range: 150, windup: 46, lunge: 18, lungeSpeed: 6, dmg: 10, cooldown: [80, 130], shake: 8, knockdown: 0.2 },
+    dust: ['#2a1030', '#4a1a50', '#7a2a80']
+  },
   flying_armor: {
     name: 'Flying Armor Noise', sheet: 'ch1/flying_armor_sheet', frame: 'fly_idle0',
     anims: {
